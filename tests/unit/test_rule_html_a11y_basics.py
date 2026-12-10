@@ -164,3 +164,21 @@ def test_line_numbers_reported_on_match(tmp_path: Path):
     img_verdicts = [v for v in verdicts if "<img>" in v.detail]
     assert len(img_verdicts) == 1
     assert img_verdicts[0].line == 4
+
+
+def test_input_wrapped_in_label_is_fine(tmp_path: Path):
+    (tmp_path / "index.html").write_text(
+        '<html lang="en"><head><title>T</title></head>'
+        '<body><label class="check"><input type="checkbox" name="c">Count</label></body></html>',
+        encoding="utf-8",
+    )
+    assert _rule().check(_ctx(tmp_path)) == []
+
+
+def test_input_after_closed_label_is_still_flagged(tmp_path: Path):
+    (tmp_path / "index.html").write_text(
+        '<html lang="en"><head><title>T</title></head>'
+        '<body><label>Name</label><input type="text"></body></html>',
+        encoding="utf-8",
+    )
+    assert any("<input>" in v.detail for v in _rule().check(_ctx(tmp_path)))

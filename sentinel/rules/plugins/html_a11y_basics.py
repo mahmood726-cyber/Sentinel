@@ -16,7 +16,8 @@ What this catches (and why these four):
   4. `<input>` / `<select>` / `<textarea>` without either `aria-label=`
      or a `<label for="id">` pointing at it — keyboard users can't
      tell what the control is for. Checks the same file for
-     `for="<id>"` matching the control's id.
+     `for="<id>"` matching the control's id, or a control wrapped inside
+     an open `<label>...</label>` (implicit association, valid HTML).
 
 Intentionally NOT checked here (out of scope for regex — needs DOM):
   - Color contrast (needs computed style / axe-core).
@@ -110,6 +111,13 @@ def check(ctx: RepoContext) -> List[Verdict]:
     return verdicts
 
 
+def _inside_open_label(text: str, pos: int) -> bool:
+    """True if the last <label opened before `pos` has not been closed yet."""
+    head = text[:pos].lower()
+    opened = head.rfind("<label")
+    return opened != -1 and head.rfind("</label", opened) == -1
+
+
 def _check_file(
     ctx: RepoContext, rel: str, text: str, now: "datetime",
 ) -> List[Verdict]:
@@ -166,6 +174,8 @@ def _check_file(
         id_m = _ATTR_ID.search(attrs)
         if id_m and id_m.group(1) in labeled_ids:
             continue  # paired with a <label for="id">
+        if _inside_open_label(text, m_ctrl.start()):
+            continue  # wrapped in <label>...<input>...</label>: implicit association
         tag = m_ctrl.group(1).lower()
         lineno = text.count("\n", 0, m_ctrl.start()) + 1
         out.append(Verdict(
